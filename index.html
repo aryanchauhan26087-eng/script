@@ -1,0 +1,1707 @@
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+  Plus,
+  Search,
+  PanelLeft,
+  PanelRight,
+  Columns2,
+  Sun,
+  Moon,
+  Play,
+  Pause,
+  RotateCcw,
+  Download,
+  Copy,
+  Check,
+  Trash2,
+  X,
+  ArrowRight,
+  CheckCircle2,
+  Circle,
+  Edit3,
+  Eye,
+  EyeOff,
+  SlidersHorizontal,
+  Maximize2,
+  Minimize2,
+} from 'lucide-react';
+
+// ============================================================================
+// Constants & Clean Firebase-Ready Schema
+// ============================================================================
+
+const STORAGE_KEY = 'draftline_studio_clean_v2';
+
+const FORMATS = ['Shorts', 'Long-Form', 'Reel', 'Other'];
+const STATUSES = ['Idea', 'AI Draft', 'Rewriting', 'VO Ready', 'Published'];
+
+const STATUS_DOT = {
+  Idea: 'bg-zinc-400',
+  'AI Draft': 'bg-amber-400',
+  Rewriting: 'bg-indigo-400',
+  'VO Ready': 'bg-emerald-400',
+  Published: 'bg-sky-400',
+};
+
+const QUICK_INSERTS = [
+  { label: 'Hook', insert: '[HOOK]\n', cursorOffset: 7 },
+  { label: 'Intro', insert: '[INTRO]\n', cursorOffset: 8 },
+  { label: 'Beat', insert: '[BEAT]\n', cursorOffset: 7 },
+  { label: 'Climax', insert: '[CLIMAX]\n', cursorOffset: 9 },
+  { label: 'CTA', insert: '[CTA]\n', cursorOffset: 6 },
+  { label: 'Visual', insert: '[VISUAL: ]', cursorOffset: 9 },
+  { label: 'SFX', insert: '[SFX: ]', cursorOffset: 6 },
+  { label: 'Pause', insert: '[PAUSE] ', cursorOffset: 8 },
+];
+
+// ============================================================================
+// Pre-loaded Sample Scripts
+// ============================================================================
+
+const SAMPLE_FOLDERS = [
+  { id: 'folder-shorts', name: 'Shorts' },
+  { id: 'folder-longform', name: 'Long-Form' },
+];
+
+const SAMPLE_SCRIPTS = [
+  {
+    id: 'script-short-overbooking',
+    folderId: 'folder-shorts',
+    title: 'Why Airlines Deliberately Overbook Your Flight',
+    format: 'Shorts',
+    status: 'Rewriting',
+    targetDurationSec: 60,
+    createdAt: '2026-12-21T10:30:00.000Z',
+    updatedAt: '2026-12-23T09:15:00.000Z',
+    aiDraft: `Have you ever wondered why airlines sell more tickets than there are seats on a plane? It might seem illegal or unfair, but it is actually a calculated business strategy called overbooking.
+
+Airlines have decades of historical data showing that on any given flight, a predictable percentage of passengers will miss their connection, cancel last minute, or simply not show up at the gate. An empty seat on a departing flight is revenue the airline can never recover.
+
+To prevent flying with empty seats, airlines use sophisticated predictive algorithms. These models factor in the route, the day of the week, business versus leisure travelers, and even weather forecasts to sell just enough extra seats so the plane departs completely full.
+
+Most of the time, the math works out and nobody notices. But when everyone actually shows up, the gate agent gets on the microphone and starts offering travel vouchers—sometimes climbing past $1,000—to find volunteers willing to take the next flight.
+
+Because paying a few volunteers once in a while costs far less than flying thousands of empty seats every year, airlines keep doing it. Subscribe for more hidden economics behind everyday life.`,
+    usedParagraphs: [0, 1],
+    myScript: `[HOOK]
+[VISUAL: Close-up of an airport boarding gate screen flipping to "OVERSOLD"]
+[SFX: Subtle airport PA chime]
+Your airline probably sold your seat to someone else—and it is completely legal. [PAUSE]
+
+[BEAT]
+[VISUAL: Split-screen animation showing a 180-seat cabin map with 192 boarding passes]
+Every time a plane pushes back with an empty seat, that money evaporates forever. You can't put yesterday's empty seat back on the shelf. So airlines track decades of no-show data—missed connections, traffic delays, last-minute cancellations—and intentionally sell roughly five to ten percent more tickets than actual seats.
+
+[CLIMAX]
+[VISUAL: Clean pricing curve balancing empty seat loss vs. voucher payouts]
+[SFX: Mechanical counter click]
+Nine times out of ten, the math lands cleanly and nobody notices. [PAUSE] The tenth time? Everyone shows up. That is when the gate agent grabs the mic and starts an auction—four hundred, eight hundred, sometimes over a thousand dollars in vouchers—just to buy back one seat.
+
+[CTA]
+[VISUAL: Plane taking off at dusk]
+Paying off a handful of volunteers still beats flying half-empty cabins all year. Follow if you want to see how industries quietly engineer the rules around your wallet.`,
+    packaging: {
+      titles: [
+        'Why Airlines Legally Sell Your Seat Twice',
+        'The Hidden Math Behind Overbooked Flights',
+        'Why Gate Agents Will Pay You $1,000 Not to Fly',
+      ],
+      thumbnailNotes:
+        'Boarding pass torn in half with "SEAT 14A" on both halves. Clean red stamp: "SOLD TWICE".',
+      hooks: [
+        'Your airline probably sold your seat to someone else—and it is completely legal.',
+        'If a gate agent ever offers you $800 not to board, here is the exact math behind why they are smiling.',
+        'Airlines know five people on your flight will never make it to the gate—so they already sold their seats.',
+      ],
+    },
+    shotListChecked: {},
+    scratchpad: `- Perishable inventory principle: once the cabin door closes, unsold seat value drops to $0.
+- Aim for 55-60s at 145 WPM (~135-145 spoken words).`,
+  },
+  {
+    id: 'script-longform-airports',
+    folderId: 'folder-longform',
+    title: 'The Quiet Economics of Airport Terminals',
+    format: 'Long-Form',
+    status: 'AI Draft',
+    targetDurationSec: 480,
+    createdAt: '2026-12-19T14:00:00.000Z',
+    updatedAt: '2026-12-22T18:40:00.000Z',
+    aiDraft: `Walk into almost any major international airport today and you will notice something strange. Before you can even reach your departure gate, you are forced to wind through a glittering maze of perfume counters, luxury watches, and oversized Toblerone bars. This is not an accident of bad architecture—it is the result of a decades-long transformation in how airports make money.
+
+Historically, airports were straightforward public utilities. Airlines paid landing fees based on aircraft weight, plus gate rental charges, and that covered the cost of running runways and terminals. Passengers passed through sparse concourses with little more than a newsstand and a cafeteria.
+
+Everything changed in the late twentieth century as airline deregulation drove ticket prices down and squeezed airline margins. Airlines pushed back hard against rising landing fees, and airport operators realized they were sitting on an extraordinary captive audience: millions of stressed, bored, high-income travelers trapped in a building for two hours with nowhere else to go.
+
+Today, many major hubs generate nearly half—and sometimes more—of their total revenue from non-aeronautical sources: retail leases, parking garages, lounges, and food courts. Architects now deliberately design "walkthrough" duty-free layouts, curved corridors that hide the exit, and strategic seating bottlenecks near high-margin shops.
+
+Even the stress of security screening plays a subtle psychological role. Planners refer to the "golden hour"—the roughly sixty-minute window right after a passenger clears security, experiences a wave of relief, and still has time to spare before boarding. Retail spending spikes sharply during this window, which is why the most expensive storefronts sit immediately past the metal detectors.
+
+In the end, a modern airport is no longer just a transit station with a few shops attached. It is a high-security shopping mall that happens to have runways out back—and understanding its layout explains almost everything about why traveling feels the way it does.`,
+    usedParagraphs: [0],
+    myScript: `[HOOK]
+[VISUAL: Slow overhead tracking shot of travelers curving through a bright duty-free corridor]
+[SFX: Ambient terminal hum fading into a minimalist synth pulse]
+Next time you clear airport security, pay attention to the floor. Notice how you almost never walk in a straight line to your gate? [PAUSE] Instead, the hallway bends gently to the left, pulls you straight past a wall of illuminated perfume bottles, winds around a towering pyramid of duty-free chocolate, and only then reveals the sign for Gate B14.
+
+Most travelers blame bad urban planning. In reality, you just walked through one of the most finely tuned behavioral machines in modern commerce.
+
+[INTRO]
+[VISUAL: Archival 1960s airport terminal photo transitioning into a modern glass concourse]
+Fifty years ago, an airport was basically a bus station with better concrete. You checked a bag, sat on a plastic bench, maybe grabbed a stale sandwich from a vending machine, and walked onto the tarmac. Airports made almost all of their money from one customer: the airlines. Every time a jet touched down, the airline paid a landing fee based on weight, plus rent for the gate.
+
+[BEAT]
+[VISUAL: Line chart comparing aeronautical fees vs. commercial retail revenue over four decades]
+[SFX: Soft paper slide]
+Then the economics of aviation flipped. Deregulation triggered brutal fare wars. Airlines stopped having spare cash to absorb higher runway fees, and budget carriers started threatening to pull entire routes if an airport raised its charges by even a few percent.
+
+Airport operators were stuck. Maintaining runways, air-traffic systems, and sprawling terminals costs billions every single year. If they couldn't squeeze much more out of the airlines, they had to look at the only other asset inside the building. [PAUSE]
+
+Us.
+
+[VISUAL: Animated blueprint of a terminal highlighting the "Dwell Zone" past security]
+Think about what an airport passenger actually is from a retailer's point of view. You arrive two hours early out of fear of missing your flight. You cannot leave once you pass security. Statistically, air travelers have higher disposable income than the average mall shopper. And for a very specific window of time, you have literally nothing to do except stare at storefronts.
+
+[BEAT]
+[VISUAL: Timeline graphic showing Stress Curve dropping at Security Exit -> "The Golden Hour"]
+[SFX: Metallic scanner beep followed by warm exhale chord]
+Airport planners even have a name for what happens next: the golden hour. While you are standing in the security line—untying your shoes, pulling laptops out of backpacks, worrying about your boarding time—your cortisol levels climb. The exact moment you collect your tray and put your belt back on, your brain gets a sudden hit of relief.
+
+You look up at the departure board. Your flight isn't boarding for seventy minutes. You are relieved, you are bored, and you are standing directly in front of the highest-rent real estate in the entire building.
+
+[VISUAL: Top-down schematic comparing a straight corridor vs. a 15-degree curved concourse]
+Retail consultants discovered decades ago that straight hallways kill sales. When humans can see their destination—the gate—we lock onto it and walk straight past every shop on the left and right. So terminal architects began curving concourses on purpose. A gentle curve keeps the gate out of sight while naturally rotating storefronts directly into your forward line of vision.
+
+Even the placement of flight information screens is deliberate. Notice how departure boards are rarely placed right at the exit of security? If you immediately see your gate number and walking time, you sprint straight there. Instead, screens are positioned deeper inside the retail plaza, nudging you to stroll past twenty storefronts before you even confirm where you're going.
+
+[CLIMAX]
+[VISUAL: Split graphic: "Aeronautical Side (Runways & Gates)" vs. "Commercial Side (Retail, Parking, Dining)"]
+[SFX: Subtle rising string swell]
+Here is the twist that surprises almost everyone: on paper, many airports barely break even—or even lose money—on the aviation side of the business. Runways, lighting, fire crews, baggage belts, and security infrastructure are staggeringly expensive.
+
+It is the retail side—the lattes, the neck pillows, the luxury watches, the long-term parking—that subsidizes the runways. [PAUSE] In a very real sense, the travelers buying overpriced airport snacks are quietly keeping your airline ticket cheaper than it would otherwise be.
+
+[CTA]
+[VISUAL: Wide dusk shot of a terminal window looking out onto parked jets]
+[SFX: Warm resolving synth chord]
+Once you notice the curved hallways, the delayed departure boards, and the layout right past security, you can never unsee it. The next time you have a layover, look around and watch the design do its work.`,
+    packaging: {
+      titles: [
+        'How Airports Became Shopping Malls With Runways',
+        'The Hidden Psychology of Airport Architecture',
+        'Why Airports Make More Money From You Than Airlines',
+      ],
+      thumbnailNotes:
+        'Clean architectural cutaway of an airport terminal. Curved red arrow winding through Duty Free toward a parked jet.',
+      hooks: [
+        'Next time you clear airport security, pay attention to the floor. Notice how you almost never walk in a straight line to your gate?',
+        'Most major airports barely break even on airplanes. Here is how a curved hallway pays for the entire runway.',
+        'There is a 60-minute psychological window right after airport security that generates billions of dollars every year.',
+      ],
+    },
+    shotListChecked: {},
+    scratchpad: `Act outline (~8 min at 145 WPM):
+1. Hook: Walkthrough duty-free maze
+2. 1960s public utility -> deregulation squeeze
+3. The Golden Hour post-security relief spike
+4. Curved concourses & delayed flight screens
+5. Twist: retail subsidizes the runways`,
+  },
+];
+
+// ============================================================================
+// Helpers
+// ============================================================================
+
+function stripBracketedCues(text) {
+  if (!text) return '';
+  return text.replace(/\[[^\]]*\]/g, ' ');
+}
+
+function countSpokenWords(text) {
+  const cleaned = stripBracketedCues(text).trim();
+  if (!cleaned) return 0;
+  return cleaned.split(/\s+/).filter(Boolean).length;
+}
+
+function formatDuration(totalSeconds) {
+  const safe = Math.max(0, Math.round(totalSeconds || 0));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+function parseShotList(scriptText) {
+  if (!scriptText) return [];
+  const regex = /\[(VISUAL|B-ROLL|SFX)\s*:\s*([^\]]+)\]/gi;
+  const items = [];
+  let match;
+  let idx = 0;
+  while ((match = regex.exec(scriptText)) !== null) {
+    const rawType = match[1].toUpperCase();
+    const type = rawType === 'SFX' ? 'SFX' : 'VISUAL';
+    const detail = match[2].trim();
+    if (detail) {
+      items.push({
+        id: `${type}-${idx}-${detail.slice(0, 24).toLowerCase()}`,
+        type,
+        tagLabel: rawType,
+        detail,
+      });
+      idx += 1;
+    }
+  }
+  return items;
+}
+
+function splitParagraphs(text) {
+  if (!text || !text.trim()) return [];
+  return text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+function computeOriginality(aiDraft, myScript) {
+  const normalize = (str) =>
+    stripBracketedCues(str)
+      .toLowerCase()
+      .replace(/[^a-z0-9'\s]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+
+  const myWords = normalize(myScript);
+  if (myWords.length === 0) return null;
+  const aiWords = normalize(aiDraft);
+  if (aiWords.length === 0) return 100;
+
+  const makeBigrams = (arr) => {
+    const set = new Set();
+    for (let i = 0; i < arr.length - 1; i++) set.add(`${arr[i]} ${arr[i + 1]}`);
+    return set;
+  };
+  const aiBigrams = makeBigrams(aiWords);
+  const myBigrams = makeBigrams(myWords);
+
+  let bigramNovelty = 1;
+  if (myBigrams.size > 0) {
+    let shared = 0;
+    myBigrams.forEach((bg) => {
+      if (aiBigrams.has(bg)) shared += 1;
+    });
+    bigramNovelty = 1 - shared / myBigrams.size;
+  }
+
+  const aiFreq = {};
+  aiWords.forEach((w) => {
+    aiFreq[w] = (aiFreq[w] || 0) + 1;
+  });
+  let matched = 0;
+  myWords.forEach((w) => {
+    if (aiFreq[w] > 0) {
+      matched += 1;
+      aiFreq[w] -= 1;
+    }
+  });
+  const unigramNovelty = 1 - matched / myWords.length;
+
+  return Math.max(0, Math.min(100, Math.round((bigramNovelty * 0.65 + unigramNovelty * 0.35) * 100)));
+}
+
+function generateCleanVoiceover(scriptText) {
+  if (!scriptText) return '';
+  return scriptText
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/^#+\s.*$/gm, '')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function generateFullMarkdown(script, wpm) {
+  const words = countSpokenWords(script.myScript);
+  const estSec = Math.round((words / Math.max(60, wpm)) * 60);
+  const titles = (script.packaging?.titles || []).filter((t) => t.trim());
+  const hooks = (script.packaging?.hooks || []).filter((h) => h.trim());
+
+  let md = `# ${script.title || 'Untitled Script'}\n\n`;
+  md += `Format: ${script.format} | Status: ${script.status} | ${words} words (~${formatDuration(estSec)} at ${wpm} WPM)\n\n`;
+
+  if (titles.length > 0 || script.packaging?.thumbnailNotes?.trim() || hooks.length > 0) {
+    md += `## Packaging\n\n`;
+    if (titles.length > 0) md += `### Titles\n${titles.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\n`;
+    if (script.packaging?.thumbnailNotes?.trim()) md += `### Thumbnail\n${script.packaging.thumbnailNotes.trim()}\n\n`;
+    if (hooks.length > 0) md += `### Hooks\n${hooks.map((h, i) => `${i + 1}. ${h}`).join('\n')}\n\n`;
+  }
+
+  md += `## Script\n\n${script.myScript || ''}\n`;
+  if (script.scratchpad?.trim()) md += `\n## Notes\n\n${script.scratchpad.trim()}\n`;
+  return md;
+}
+
+function triggerFileDownload(filename, content, mimeType = 'text/plain;charset=utf-8') {
+  try {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    // Ignore in restricted environments
+  }
+}
+
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).then(
+      () => true,
+      () => fallbackCopy(text)
+    );
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function getDefaultState() {
+  return {
+    version: 2,
+    settings: {
+      theme: 'dark',
+      wpm: 145,
+      splitPercent: 45,
+      sidebarOpen: false, // Clean 2-pane canvas by default
+      aiPaneOpen: true,
+      drawerOpen: false, // Open on demand
+      activeDrawerTab: 'packaging',
+    },
+    folders: SAMPLE_FOLDERS,
+    scripts: SAMPLE_SCRIPTS,
+    activeScriptId: SAMPLE_SCRIPTS[0].id,
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return getDefaultState();
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.scripts) || parsed.scripts.length === 0) {
+      return getDefaultState();
+    }
+    return {
+      ...getDefaultState(),
+      ...parsed,
+      settings: { ...getDefaultState().settings, ...(parsed.settings || {}) },
+      folders: Array.isArray(parsed.folders) ? parsed.folders : SAMPLE_FOLDERS,
+    };
+  } catch {
+    return getDefaultState();
+  }
+}
+
+// ============================================================================
+// Subtle Syntax Highlighting for Bracketed Cues (Zero Cursor Drift)
+// ============================================================================
+
+function renderHighlightedScript(text, isDark) {
+  if (!text) return '\n';
+  const parts = text.split(/(\[[^\]]*\])/g);
+  return (
+    <>
+      {parts.map((part, idx) => {
+        if (!part) return null;
+        if (part.startsWith('[') && part.endsWith(']')) {
+          const upper = part.toUpperCase();
+          let cls = isDark ? 'text-emerald-300/90 bg-emerald-500/10 rounded-[3px]' : 'text-emerald-700 bg-emerald-500/10 rounded-[3px]';
+          if (/^\[(HOOK|INTRO|BEAT|CLIMAX|CTA|OUTRO)\]/.test(upper)) {
+            cls = isDark ? 'text-indigo-300/90 bg-indigo-500/15 rounded-[3px]' : 'text-indigo-700 bg-indigo-500/10 rounded-[3px]';
+          } else if (/^\[(VISUAL|B-ROLL|SHOT)/.test(upper)) {
+            cls = isDark ? 'text-amber-300/90 bg-amber-500/10 rounded-[3px]' : 'text-amber-800 bg-amber-500/12 rounded-[3px]';
+          } else if (/^\[(SFX|PAUSE|MUSIC|AUDIO)/.test(upper)) {
+            cls = isDark ? 'text-sky-300/90 bg-sky-500/10 rounded-[3px]' : 'text-sky-700 bg-sky-500/10 rounded-[3px]';
+          }
+          return (
+            <span key={idx} className={cls}>
+              {part}
+            </span>
+          );
+        }
+        return <React.Fragment key={idx}>{part}</React.Fragment>;
+      })}
+      {'\n'}
+    </>
+  );
+}
+
+// ============================================================================
+// Minimalist Teleprompter Overlay
+// ============================================================================
+
+function TeleprompterOverlay({ script, onClose }) {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1.2);
+  const [fontSize, setFontSize] = useState(38);
+  const [hideCues, setHideCues] = useState(true);
+  const scrollRef = useRef(null);
+  const rafRef = useRef(null);
+  const lastTsRef = useRef(null);
+  const posRef = useRef(0);
+
+  const displayText = useMemo(() => {
+    return hideCues ? generateCleanVoiceover(script.myScript) : script.myScript || '';
+  }, [script.myScript, hideCues]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') {
+        e.preventDefault();
+        setIsPlaying((p) => !p);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!isPlaying) {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      lastTsRef.current = null;
+      return;
+    }
+    const el = scrollRef.current;
+    if (!el) return;
+    posRef.current = el.scrollTop;
+
+    const tick = (ts) => {
+      if (lastTsRef.current === null) lastTsRef.current = ts;
+      const dt = (ts - lastTsRef.current) / 1000;
+      lastTsRef.current = ts;
+      posRef.current += dt * 46 * speed;
+      el.scrollTop = posRef.current;
+      if (posRef.current >= el.scrollHeight - el.clientHeight - 1) {
+        setIsPlaying(false);
+        return;
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [isPlaying, speed]);
+
+  const handleReset = () => {
+    setIsPlaying(false);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+      posRef.current = 0;
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#0A0B0E] text-[#F2F4F7] flex flex-col">
+      {/* Quiet Controls Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-white/[0.07]">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setIsPlaying((p) => !p)}
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-medium bg-white text-black hover:bg-zinc-200 transition"
+          >
+            {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+            {isPlaying ? 'Pause' : 'Play'}
+          </button>
+          <button
+            onClick={handleReset}
+            title="Restart"
+            className="p-2 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 transition"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-5 text-xs text-zinc-400">
+          <label className="flex items-center gap-2">
+            <span>Speed</span>
+            <input
+              type="range"
+              min="0.5"
+              max="3.5"
+              step="0.1"
+              value={speed}
+              onChange={(e) => setSpeed(parseFloat(e.target.value))}
+              className="w-20 accent-white cursor-pointer"
+            />
+            <span className="font-mono text-zinc-200 w-7">{speed.toFixed(1)}x</span>
+          </label>
+
+          <label className="flex items-center gap-2">
+            <span>Size</span>
+            <input
+              type="range"
+              min="24"
+              max="60"
+              step="2"
+              value={fontSize}
+              onChange={(e) => setFontSize(parseInt(e.target.value, 10))}
+              className="w-20 accent-white cursor-pointer"
+            />
+            <span className="font-mono text-zinc-200 w-8">{fontSize}px</span>
+          </label>
+
+          <button
+            onClick={() => setHideCues((h) => !h)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full transition ${
+              hideCues ? 'bg-white/12 text-white' : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            {hideCues ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {hideCues ? 'Cues hidden' : 'Cues visible'}
+          </button>
+
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 transition"
+            title="Close (Esc)"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Reading Guide + Script */}
+      <div className="relative flex-1 overflow-hidden">
+        <div className="pointer-events-none absolute inset-x-0 top-[28%] h-px bg-white/[0.08]" />
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            posRef.current = e.currentTarget.scrollTop;
+          }}
+          className="h-full overflow-y-auto px-6 sm:px-16"
+        >
+          <div
+            className="max-w-3xl mx-auto pt-[26vh] pb-[65vh] whitespace-pre-wrap"
+            style={{ fontSize: `${fontSize}px`, lineHeight: 1.65 }}
+          >
+            {displayText.trim()
+              ? hideCues
+                ? displayText
+                : renderHighlightedScript(displayText, true)
+              : 'Write in My Script to preview here.'}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// Main Minimalist App
+// ============================================================================
+
+export default function App() {
+  const [state, setState] = useState(() => loadState());
+  const [searchQuery, setSearchQuery] = useState('');
+  const [formatFilter, setFormatFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [showFilters, setShowFilters] = useState(false);
+
+  const [saveStatus, setSaveStatus] = useState('Saved');
+  const [aiEditMode, setAiEditMode] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [preFocusLayout, setPreFocusLayout] = useState(null);
+  const [showTeleprompter, setShowTeleprompter] = useState(false);
+  const [showPacingPopover, setShowPacingPopover] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const textareaRef = useRef(null);
+  const backdropRef = useRef(null);
+  const splitContainerRef = useRef(null);
+  const isDraggingRef = useRef(false);
+  const toastTimerRef = useRef(null);
+  const saveTimerRef = useRef(null);
+
+  const isDark = state.settings.theme === 'dark';
+
+  const activeScript = useMemo(
+    () => state.scripts.find((s) => s.id === state.activeScriptId) || state.scripts[0],
+    [state.scripts, state.activeScriptId]
+  );
+
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 2000);
+  }, []);
+
+  useEffect(() => {
+    setSaveStatus('Saving…');
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage errors
+    }
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => setSaveStatus('Saved'), 400);
+  }, [state]);
+
+  const updateSettings = useCallback((patch) => {
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
+  }, []);
+
+  const updateActiveScript = useCallback((updater) => {
+    setState((prev) => {
+      const targetId = prev.activeScriptId || prev.scripts[0]?.id;
+      return {
+        ...prev,
+        scripts: prev.scripts.map((s) => {
+          if (s.id !== targetId) return s;
+          const next = typeof updater === 'function' ? updater(s) : { ...s, ...updater };
+          return { ...next, updatedAt: new Date().toISOString() };
+        }),
+      };
+    });
+  }, []);
+
+  const toggleFocusMode = useCallback(() => {
+    setFocusMode((prev) => {
+      if (!prev) {
+        setPreFocusLayout({
+          sidebarOpen: state.settings.sidebarOpen,
+          drawerOpen: state.settings.drawerOpen,
+        });
+        updateSettings({ sidebarOpen: false, drawerOpen: false });
+        return true;
+      } else {
+        updateSettings({
+          sidebarOpen: preFocusLayout ? preFocusLayout.sidebarOpen : false,
+          drawerOpen: preFocusLayout ? preFocusLayout.drawerOpen : false,
+        });
+        return false;
+      }
+    });
+  }, [state.settings.sidebarOpen, state.settings.drawerOpen, preFocusLayout, updateSettings]);
+
+  // Global shortcuts: Ctrl/Cmd + \ and Ctrl/Cmd + Shift + F
+  useEffect(() => {
+    const onKey = (e) => {
+      const isMod = e.metaKey || e.ctrlKey;
+      if (isMod && e.key === '\\') {
+        e.preventDefault();
+        setState((prev) => ({
+          ...prev,
+          settings: { ...prev.settings, aiPaneOpen: !prev.settings.aiPaneOpen },
+        }));
+      } else if (isMod && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFocusMode();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [toggleFocusMode]);
+
+  // Split divider drag
+  useEffect(() => {
+    const onMove = (e) => {
+      if (!isDraggingRef.current || !splitContainerRef.current) return;
+      const rect = splitContainerRef.current.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pct = Math.max(25, Math.min(68, ((e.clientX - rect.left) / rect.width) * 100));
+      updateSettings({ splitPercent: Math.round(pct * 10) / 10 });
+    };
+    const onUp = () => {
+      if (isDraggingRef.current) {
+        isDraggingRef.current = false;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+      }
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [updateSettings]);
+
+  const startDraggingSplit = (e) => {
+    e.preventDefault();
+    isDraggingRef.current = true;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  };
+
+  // CRUD
+  const createNewScript = () => {
+    const id = `script-${Date.now()}`;
+    const next = {
+      id,
+      folderId: state.folders[0]?.id || '',
+      title: 'Untitled Script',
+      format: formatFilter !== 'All' ? formatFilter : 'Shorts',
+      status: 'Idea',
+      targetDurationSec: formatFilter === 'Long-Form' ? 480 : 60,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      aiDraft: '',
+      usedParagraphs: [],
+      myScript: '',
+      packaging: { titles: ['', '', ''], thumbnailNotes: '', hooks: ['', '', ''] },
+      shotListChecked: {},
+      scratchpad: '',
+    };
+    setState((prev) => ({ ...prev, scripts: [next, ...prev.scripts], activeScriptId: id }));
+    setAiEditMode(true);
+    showToast('New script created');
+  };
+
+  const confirmDeleteScript = (id) => {
+    setState((prev) => {
+      const remaining = prev.scripts.filter((s) => s.id !== id);
+      if (remaining.length === 0) {
+        const blank = {
+          id: `script-${Date.now()}`,
+          folderId: '',
+          title: 'Untitled Script',
+          format: 'Shorts',
+          status: 'Idea',
+          targetDurationSec: 60,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          aiDraft: '',
+          usedParagraphs: [],
+          myScript: '',
+          packaging: { titles: ['', '', ''], thumbnailNotes: '', hooks: ['', '', ''] },
+          shotListChecked: {},
+          scratchpad: '',
+        };
+        return { ...prev, scripts: [blank], activeScriptId: blank.id };
+      }
+      return {
+        ...prev,
+        scripts: remaining,
+        activeScriptId: prev.activeScriptId === id ? remaining[0].id : prev.activeScriptId,
+      };
+    });
+    setDeleteTargetId(null);
+    showToast('Script deleted');
+  };
+
+  // AI Draft paragraph helpers
+  const aiParagraphs = useMemo(() => splitParagraphs(activeScript?.aiDraft || ''), [activeScript?.aiDraft]);
+
+  const handleSendParagraph = (text, idx) => {
+    updateActiveScript((s) => {
+      const existing = s.myScript || '';
+      const sep = existing.trim().length > 0 ? '\n\n' : '';
+      const used = new Set(s.usedParagraphs || []);
+      used.add(idx);
+      return {
+        ...s,
+        myScript: `${existing.trimEnd()}${sep}${text}`,
+        usedParagraphs: Array.from(used),
+      };
+    });
+    showToast('Sent to My Script');
+  };
+
+  const handleToggleUsed = (idx) => {
+    updateActiveScript((s) => {
+      const used = new Set(s.usedParagraphs || []);
+      if (used.has(idx)) used.delete(idx);
+      else used.add(idx);
+      return { ...s, usedParagraphs: Array.from(used) };
+    });
+  };
+
+  const insertAtCursor = (insertText, cursorOffset) => {
+    const el = textareaRef.current;
+    const current = activeScript?.myScript || '';
+    if (!el) {
+      updateActiveScript({ myScript: current + insertText });
+      return;
+    }
+    const start = el.selectionStart ?? current.length;
+    const end = el.selectionEnd ?? current.length;
+    const prefix = insertText.endsWith('\n') && start > 0 && current[start - 1] !== '\n' ? '\n' : '';
+    const updated = current.slice(0, start) + prefix + insertText + current.slice(end);
+    updateActiveScript({ myScript: updated });
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + prefix.length + (cursorOffset ?? insertText.length);
+      el.setSelectionRange(pos, pos);
+    });
+  };
+
+  const handleEditorScroll = (e) => {
+    if (backdropRef.current) {
+      backdropRef.current.scrollTop = e.target.scrollTop;
+      backdropRef.current.scrollLeft = e.target.scrollLeft;
+    }
+  };
+
+  // Filtered library
+  const filteredScripts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return state.scripts.filter((s) => {
+      if (formatFilter !== 'All' && s.format !== formatFilter) return false;
+      if (statusFilter !== 'All' && s.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (s.title || '').toLowerCase().includes(q) ||
+        (s.myScript || '').toLowerCase().includes(q)
+      );
+    });
+  }, [state.scripts, formatFilter, statusFilter, searchQuery]);
+
+  // Pacing & Originality
+  const wpm = state.settings.wpm || 145;
+  const spokenWords = useMemo(() => countSpokenWords(activeScript?.myScript || ''), [activeScript?.myScript]);
+  const estSec = Math.round((spokenWords / Math.max(60, wpm)) * 60);
+  const targetSec = Math.max(5, activeScript?.targetDurationSec || 60);
+  const ratio = estSec / targetSec;
+  const pct = Math.min(100, Math.round(ratio * 100));
+  const barColor = ratio > 1.08 ? 'bg-rose-500' : ratio >= 0.85 ? 'bg-emerald-500' : 'bg-indigo-500';
+
+  const originality = useMemo(
+    () => computeOriginality(activeScript?.aiDraft || '', activeScript?.myScript || ''),
+    [activeScript?.aiDraft, activeScript?.myScript]
+  );
+
+  const shotList = useMemo(() => parseShotList(activeScript?.myScript || ''), [activeScript?.myScript]);
+
+  // Exports
+  const slug = (str) =>
+    (str || 'script')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'script';
+
+  const exportFullMd = (copyOnly = false) => {
+    const md = generateFullMarkdown(activeScript, wpm);
+    setShowExportMenu(false);
+    if (copyOnly) copyText(md).then(() => showToast('Copied Full Script (.md)'));
+    else {
+      triggerFileDownload(`${slug(activeScript.title)}.md`, md, 'text/markdown;charset=utf-8');
+      showToast('Downloaded .md');
+    }
+  };
+
+  const exportCleanVo = (copyOnly = false) => {
+    const vo = generateCleanVoiceover(activeScript.myScript);
+    setShowExportMenu(false);
+    if (copyOnly) copyText(vo).then(() => showToast('Copied Clean Voiceover'));
+    else {
+      triggerFileDownload(`${slug(activeScript.title)}-vo.txt`, vo, 'text/plain;charset=utf-8');
+      showToast('Downloaded .txt');
+    }
+  };
+
+  if (!activeScript) return null;
+
+  // Quiet Theme Tokens
+  const bgMain = isDark ? 'bg-[#0E0F12] text-[#EAECEF]' : 'bg-[#FAFAFA] text-[#141518]';
+  const bgSubtle = isDark ? 'bg-[#14161B]' : 'bg-white';
+  const bgAiPane = isDark ? 'bg-[#111318]' : 'bg-[#F4F5F7]';
+  const border = isDark ? 'border-white/[0.07]' : 'border-zinc-200/80';
+  const muted = isDark ? 'text-zinc-500' : 'text-zinc-400';
+  const mutedStrong = isDark ? 'text-zinc-400' : 'text-zinc-500';
+  const hover = isDark ? 'hover:bg-white/[0.05] hover:text-zinc-100' : 'hover:bg-zinc-100 hover:text-zinc-900';
+
+  const targetMins = Math.floor(targetSec / 60);
+  const targetSecsRem = targetSec % 60;
+
+  return (
+    <div
+      className={`h-screen w-screen overflow-hidden flex flex-col antialiased transition-colors duration-200 ${bgMain}`}
+      style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
+    >
+      {/* =====================================================================
+          QUIET TOP BAR
+      ====================================================================== */}
+      <header className={`h-12 shrink-0 px-3 sm:px-5 border-b flex items-center justify-between gap-3 ${bgMain} ${border}`}>
+        {/* Left: Library toggle + Editable Title */}
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <button
+            onClick={() => {
+              if (focusMode) setFocusMode(false);
+              updateSettings({ sidebarOpen: !state.settings.sidebarOpen });
+            }}
+            title="Script Library"
+            className={`p-1.5 rounded-md transition ${mutedStrong} ${hover} ${
+              state.settings.sidebarOpen ? (isDark ? 'text-white bg-white/[0.07]' : 'text-zinc-900 bg-zinc-200/70') : ''
+            }`}
+          >
+            <PanelLeft className="w-4 h-4" />
+          </button>
+
+          <input
+            type="text"
+            value={activeScript.title}
+            onChange={(e) => updateActiveScript({ title: e.target.value })}
+            placeholder="Untitled Script"
+            className="bg-transparent text-sm font-medium tracking-tight focus:outline-none truncate w-full max-w-xs sm:max-w-sm"
+          />
+
+          {/* Quiet inline Format & Status selects */}
+          <div className={`hidden lg:flex items-center gap-1 text-xs ${muted}`}>
+            <span>·</span>
+            <select
+              value={activeScript.format}
+              onChange={(e) => {
+                const fmt = e.target.value;
+                const patch = { format: fmt };
+                if (fmt === 'Shorts' && activeScript.targetDurationSec >= 300) patch.targetDurationSec = 60;
+                if (fmt === 'Long-Form' && activeScript.targetDurationSec <= 90) patch.targetDurationSec = 480;
+                updateActiveScript(patch);
+              }}
+              aria-label="Format"
+              className={`bg-transparent cursor-pointer focus:outline-none px-1 py-0.5 rounded transition ${mutedStrong} ${hover}`}
+            >
+              {FORMATS.map((f) => (
+                <option key={f} value={f} className={isDark ? 'bg-[#16181D] text-zinc-100' : 'bg-white text-zinc-900'}>
+                  {f}
+                </option>
+              ))}
+            </select>
+            <span>·</span>
+            <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[activeScript.status] || 'bg-zinc-400'}`} />
+            <select
+              value={activeScript.status}
+              onChange={(e) => updateActiveScript({ status: e.target.value })}
+              aria-label="Status"
+              className={`bg-transparent cursor-pointer focus:outline-none px-1 py-0.5 rounded transition ${mutedStrong} ${hover}`}
+            >
+              {STATUSES.map((st) => (
+                <option key={st} value={st} className={isDark ? 'bg-[#16181D] text-zinc-100' : 'bg-white text-zinc-900'}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Center: Minimal Pacing & Originality */}
+        <div className="flex items-center gap-4 shrink-0">
+          <div className="relative">
+            <button
+              onClick={() => setShowPacingPopover((v) => !v)}
+              title="Pacing & WPM settings (bracketed cues excluded)"
+              className={`flex flex-col items-end sm:items-center py-1 px-2 rounded-md transition ${hover}`}
+            >
+              <div className="flex items-center gap-2 text-xs font-mono">
+                <span className={mutedStrong}>{spokenWords}w</span>
+                <span className={ratio > 1.08 ? 'text-rose-400' : ratio >= 0.85 ? 'text-emerald-400' : ''}>
+                  {formatDuration(estSec)}
+                </span>
+                <span className={muted}>/ {formatDuration(targetSec)}</span>
+              </div>
+              <div className={`w-28 h-[2px] mt-1 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-zinc-200'}`}>
+                <div className={`h-full transition-all duration-300 ${barColor}`} style={{ width: `${pct}%` }} />
+              </div>
+            </button>
+
+            {showPacingPopover && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowPacingPopover(false)} />
+                <div className={`absolute right-0 mt-2 w-64 rounded-xl border p-4 shadow-xl z-40 ${bgSubtle} ${border}`}>
+                  <div className="flex items-center justify-between text-xs mb-3">
+                    <span className="font-medium">Pacing</span>
+                    <span className={`font-mono ${mutedStrong}`}>{wpm} WPM</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="100"
+                    max="210"
+                    step="5"
+                    value={wpm}
+                    onChange={(e) => updateSettings({ wpm: parseInt(e.target.value, 10) })}
+                    className="w-full accent-indigo-500 cursor-pointer mb-4"
+                  />
+                  <div className={`text-[11px] mb-1.5 ${mutedStrong}`}>Target Duration (min : sec)</div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <input
+                      type="number"
+                      min="0"
+                      max="120"
+                      value={targetMins}
+                      onChange={(e) =>
+                        updateActiveScript({
+                          targetDurationSec: Math.max(5, (parseInt(e.target.value, 10) || 0) * 60 + targetSecsRem),
+                        })
+                      }
+                      className={`w-full px-2 py-1 rounded-md border text-xs font-mono bg-transparent focus:outline-none ${border}`}
+                    />
+                    <span className={muted}>:</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="59"
+                      value={targetSecsRem}
+                      onChange={(e) =>
+                        updateActiveScript({
+                          targetDurationSec: Math.max(
+                            5,
+                            targetMins * 60 + Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0))
+                          ),
+                        })
+                      }
+                      className={`w-full px-2 py-1 rounded-md border text-xs font-mono bg-transparent focus:outline-none ${border}`}
+                    />
+                  </div>
+                  <div className="flex gap-1">
+                    {[
+                      { label: '1:00', sec: 60 },
+                      { label: '5:00', sec: 300 },
+                      { label: '8:00', sec: 480 },
+                      { label: '12:00', sec: 720 },
+                    ].map((p) => (
+                      <button
+                        key={p.label}
+                        onClick={() => updateActiveScript({ targetDurationSec: p.sec })}
+                        className={`flex-1 py-1 rounded text-[11px] font-mono transition ${
+                          targetSec === p.sec
+                            ? isDark
+                              ? 'bg-white text-black'
+                              : 'bg-zinc-900 text-white'
+                            : `${mutedStrong} ${hover}`
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {originality !== null && (
+            <span
+              title="How much My Script differs from AI Draft"
+              className={`hidden md:inline text-xs font-mono ${mutedStrong}`}
+            >
+              {originality}% original
+            </span>
+          )}
+        </div>
+
+        {/* Right: Quiet Icon Actions */}
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            onClick={() => updateSettings({ aiPaneOpen: !state.settings.aiPaneOpen })}
+            title="Toggle AI Draft (Ctrl/Cmd + \)"
+            className={`p-1.5 rounded-md transition ${mutedStrong} ${hover} ${
+              state.settings.aiPaneOpen ? (isDark ? 'text-white bg-white/[0.07]' : 'text-zinc-900 bg-zinc-200/70') : ''
+            }`}
+          >
+            <Columns2 className="w-4 h-4" />
+          </button>
+
+          <button
+            onClick={() => setShowTeleprompter(true)}
+            title="Teleprompter / Read Aloud"
+            className={`p-1.5 rounded-md transition ${mutedStrong} ${hover}`}
+          >
+            <Play className="w-4 h-4" />
+          </button>
+
+          {/* Export Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setShowExportMenu((v) => !v)}
+              title="Export Script"
+              className={`p-1.5 rounded-md transition ${mutedStrong} ${hover}`}
+            >
+              <Download className="w-4 h-4" />
+            </button>
+
+            {showExportMenu && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setShowExportMenu(false)} />
+                <div className={`absolute right-0 mt-2 w-60 rounded-xl border p-1.5 shadow-xl z-40 ${bgSubtle} ${border}`}>
+                  <div className="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs">
+                    <button onClick={() => exportFullMd(false)} className="text-left flex-1 hover:underline">
+                      <div className="font-medium">Full Script (.md)</div>
+                      <div className={`text-[11px] ${muted}`}>Includes cues & notes</div>
+                    </button>
+                    <button
+                      onClick={() => exportFullMd(true)}
+                      title="Copy Markdown"
+                      className={`p-1.5 rounded ${mutedStrong} ${hover}`}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs">
+                    <button onClick={() => exportCleanVo(false)} className="text-left flex-1 hover:underline">
+                      <div className="font-medium">Clean Voiceover (.txt)</div>
+                      <div className={`text-[11px] ${muted}`}>Spoken text only</div>
+                    </button>
+                    <button
+                      onClick={() => exportCleanVo(true)}
+                      title="Copy Voiceover"
+                      className={`p-1.5 rounded ${mutedStrong} ${hover}`}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button
+            onClick={() => updateSettings({ theme: isDark ? 'light' : 'dark' })}
+            title={isDark ? 'Light Mode' : 'Dark Mode'}
+            className={`p-1.5 rounded-md transition ${mutedStrong} ${hover}`}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
+          <button
+            onClick={() => {
+              if (focusMode) setFocusMode(false);
+              updateSettings({ drawerOpen: !state.settings.drawerOpen });
+            }}
+            title="Packaging, Shot List & Notes"
+            className={`p-1.5 rounded-md transition ${mutedStrong} ${hover} ${
+              state.settings.drawerOpen ? (isDark ? 'text-white bg-white/[0.07]' : 'text-zinc-900 bg-zinc-200/70') : ''
+            }`}
+          >
+            <PanelRight className="w-4 h-4" />
+          </button>
+        </div>
+      </header>
+
+      {/* =====================================================================
+          WORKSPACE BODY
+      ====================================================================== */}
+      <div className="flex-1 flex min-h-0 overflow-hidden">
+        {/* LEFT SIDEBAR (Only shown when toggled open) */}
+        {state.settings.sidebarOpen && (
+          <aside className={`w-64 shrink-0 border-r flex flex-col min-h-0 ${bgSubtle} ${border}`}>
+            <div className={`p-3 border-b space-y-2 ${border}`}>
+              <button
+                onClick={createNewScript}
+                className={`w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-medium transition ${
+                  isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-zinc-900 text-white hover:bg-zinc-800'
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                New Script
+              </button>
+
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1">
+                  <Search className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 ${muted}`} />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search..."
+                    className={`w-full pl-8 pr-2 py-1 rounded-md border text-xs bg-transparent focus:outline-none ${border}`}
+                  />
+                </div>
+                <button
+                  onClick={() => setShowFilters((v) => !v)}
+                  title="Filter by Format or Status"
+                  className={`p-1.5 rounded-md border transition ${border} ${
+                    showFilters || formatFilter !== 'All' || statusFilter !== 'All'
+                      ? isDark
+                        ? 'bg-white/10 text-white'
+                        : 'bg-zinc-200 text-zinc-900'
+                      : `${mutedStrong} ${hover}`
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {showFilters && (
+                <div className="pt-1 space-y-2">
+                  <div className="flex flex-wrap gap-1">
+                    {['All', ...FORMATS].map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => setFormatFilter(f)}
+                        className={`px-2 py-0.5 rounded text-[11px] transition ${
+                          formatFilter === f
+                            ? isDark
+                              ? 'bg-white/15 text-white'
+                              : 'bg-zinc-900 text-white'
+                            : `${mutedStrong} ${hover}`
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {['All', ...STATUSES].map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => setStatusFilter(st)}
+                        className={`px-2 py-0.5 rounded text-[11px] transition ${
+                          statusFilter === st
+                            ? isDark
+                              ? 'bg-white/15 text-white'
+                              : 'bg-zinc-900 text-white'
+                            : `${mutedStrong} ${hover}`
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
+              {filteredScripts.map((s) => {
+                const active = s.id === activeScript.id;
+                const dur = formatDuration((countSpokenWords(s.myScript) / Math.max(60, wpm)) * 60);
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => setState((prev) => ({ ...prev, activeScriptId: s.id }))}
+                    className={`group flex items-start justify-between gap-2 px-2.5 py-2.5 rounded-lg cursor-pointer transition ${
+                      active ? (isDark ? 'bg-white/[0.08]' : 'bg-zinc-100') : hover
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className={`text-xs font-medium truncate ${active ? '' : mutedStrong}`}>
+                        {s.title || 'Untitled Script'}
+                      </div>
+                      <div className={`flex items-center gap-1.5 mt-1 text-[11px] ${muted}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[s.status] || 'bg-zinc-400'}`} />
+                        <span>{s.format}</span>
+                        <span>·</span>
+                        <span className="font-mono">{dur}</span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteTargetId(s.id);
+                      }}
+                      title="Delete"
+                      className={`opacity-0 group-hover:opacity-100 p-1 rounded ${muted} hover:text-rose-400 transition`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </aside>
+        )}
+
+        {/* MAIN SPLIT-SCREEN EDITOR */}
+        <main ref={splitContainerRef} className="flex-1 flex min-w-0 min-h-0 overflow-hidden">
+          {/* LEFT PANE: AI DRAFT */}
+          {state.settings.aiPaneOpen && (
+            <>
+              <section
+                style={{ width: `${state.settings.splitPercent}%` }}
+                className={`h-full flex flex-col min-w-[220px] shrink-0 ${bgAiPane}`}
+              >
+                <div className={`h-10 shrink-0 px-6 flex items-center justify-between border-b ${border}`}>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs font-medium ${mutedStrong}`}>AI Draft</span>
+                    {aiParagraphs.length > 0 && (
+                      <span className={`text-[11px] font-mono ${muted}`}>
+                        {(activeScript.usedParagraphs || []).length}/{aiParagraphs.length}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setAiEditMode((v) => !v)}
+                      className={`px-2 py-0.5 rounded text-[11px] transition ${mutedStrong} ${hover}`}
+                    >
+                      {aiEditMode ? 'Done' : 'Edit'}
+                    </button>
+                    <button
+                      onClick={() => updateSettings({ aiPaneOpen: false })}
+                      title="Hide AI Draft"
+                      className={`p-1 rounded transition ${muted} ${hover}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto px-6 sm:px-10 py-8">
+                  {aiEditMode || aiParagraphs.length === 0 ? (
+                    <textarea
+                      value={activeScript.aiDraft}
+                      onChange={(e) => updateActiveScript({ aiDraft: e.target.value })}
+                      placeholder="Paste your raw AI draft here. Separate paragraphs with a blank line..."
+                      className={`w-full h-full bg-transparent resize-none focus:outline-none text-[15px] leading-[1.75] ${
+                        isDark ? 'text-zinc-300 placeholder-zinc-600' : 'text-zinc-700 placeholder-zinc-400'
+                      }`}
+                    />
+                  ) : (
+                    <div className="max-w-xl mx-auto space-y-5 pb-20">
+                      {aiParagraphs.map((para, idx) => {
+                        const isUsed = (activeScript.usedParagraphs || []).includes(idx);
+                        return (
+                          <div
+                            key={idx}
+                            className={`group relative rounded-lg px-3 py-2 -mx-3 transition ${
+                              isUsed
+                                ? 'opacity-35'
+                                : isDark
+                                ? 'hover:bg-white/[0.03]'
+                                : 'hover:bg-black/[0.025]'
+                            }`}
+                          >
+                            {/* Whisper-quiet hover actions */}
+                            <div className="flex items-center justify-end gap-1 mb-1 sm:mb-0 sm:absolute sm:top-1.5 sm:right-2 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                              <button
+                                onClick={() => handleSendParagraph(para, idx)}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium transition ${
+                                  isDark
+                                    ? 'bg-zinc-800 text-zinc-100 hover:bg-indigo-600'
+                                    : 'bg-zinc-900 text-white hover:bg-indigo-600'
+                                }`}
+                              >
+                                Send
+                                <ArrowRight className="w-3 h-3" />
+                              </button>
+                              <button
+                                onClick={() => handleToggleUsed(idx)}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] transition ${
+                                  isDark
+                                    ? 'bg-zinc-800/90 text-zinc-300 hover:text-white'
+                                    : 'bg-zinc-200/90 text-zinc-700 hover:text-black'
+                                }`}
+                              >
+                                <Check className="w-3 h-3" />
+                                {isUsed ? 'Undo' : 'Used'}
+                              </button>
+                            </div>
+
+                            <p
+                              className={`text-[15px] leading-[1.75] whitespace-pre-wrap ${
+                                isUsed ? 'line-through' : ''
+                              } ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+                            >
+                              {para}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Hairline Resizable Divider */}
+              <div
+                onMouseDown={startDraggingSplit}
+                onDoubleClick={() => updateSettings({ splitPercent: 45 })}
+                title="Drag to resize"
+                className={`w-1 shrink-0 cursor-col-resize transition-colors ${
+                  isDark ? 'bg-white/[0.06] hover:bg-indigo-500/50' : 'bg-zinc-200 hover:bg-indigo-400/60'
+                }`}
+              />
+            </>
+          )}
+
+          {/* RIGHT PANE: MY SCRIPT */}
+          <section className={`flex-1 h-full flex flex-col min-w-0 ${bgMain}`}>
+            {/* Minimalist Sub-header with Quiet Quick-Insert Strip */}
+            <div className={`h-10 shrink-0 px-6 border-b flex items-center justify-between gap-4 ${border}`}>
+              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
+                <span className={`text-xs font-medium shrink-0 ${mutedStrong}`}>My Script</span>
+                <span className={`text-[11px] shrink-0 ${muted}`}>{saveStatus}</span>
+                <span className={`hidden sm:inline ${muted}`}>|</span>
+                <div className="hidden sm:flex items-center gap-1">
+                  {QUICK_INSERTS.map((item) => (
+                    <button
+                      key={item.label}
+                      onClick={() => insertAtCursor(item.insert, item.cursorOffset)}
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-mono transition ${muted} ${hover}`}
+                    >
+                      +{item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                onClick={toggleFocusMode}
+                title="Focus Mode (Ctrl/Cmd + Shift + F)"
+                className={`p-1 rounded transition shrink-0 ${muted} ${hover}`}
+              >
+                {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            {/* Clean Distraction-Free Highlighted Editor */}
+            <div className="flex-1 relative overflow-hidden">
+              <div className="h-full w-full max-w-2xl mx-auto relative">
+                <div
+                  ref={backdropRef}
+                  aria-hidden="true"
+                  className={`absolute inset-0 overflow-hidden pointer-events-none px-6 sm:px-10 py-8 text-[16px] leading-[1.75] whitespace-pre-wrap break-words ${
+                    isDark ? 'text-[#EAECEF]' : 'text-[#141518]'
+                  }`}
+                  style={{ fontFamily: 'inherit' }}
+                >
+                  {renderHighlightedScript(activeScript.myScript, isDark)}
+                </div>
+
+                <textarea
+                  ref={textareaRef}
+                  value={activeScript.myScript}
+                  onChange={(e) => updateActiveScript({ myScript: e.target.value })}
+                  onScroll={handleEditorScroll}
+                  spellCheck
+                  placeholder="Write your script here... Use [VISUAL: ...] or [SFX: ...] for notes."
+                  className={`absolute inset-0 w-full h-full px-6 sm:px-10 py-8 text-[16px] leading-[1.75] bg-transparent resize-none focus:outline-none whitespace-pre-wrap break-words text-transparent ${
+                    isDark
+                      ? 'caret-indigo-400 placeholder-zinc-600 selection:bg-indigo-500/30'
+                      : 'caret-indigo-600 placeholder-zinc-400 selection:bg-indigo-500/20'
+                  }`}
+                  style={{ fontFamily: 'inherit' }}
+                />
+              </div>
+            </div>
+          </section>
+        </main>
+
+        {/* RIGHT UTILITY DRAWER (Only shown when toggled open) */}
+        {state.settings.drawerOpen && (
+          <aside className={`w-72 shrink-0 border-l flex flex-col min-h-0 ${bgSubtle} ${border}`}>
+            {/* Clean Underline Tabs */}
+            <div className={`flex border-b px-3 ${border}`}>
+              {[
+                { id: 'packaging', label: 'Packaging' },
+                { id: 'shotlist', label: `Shots (${shotList.length})` },
+                { id: 'scratchpad', label: 'Notes' },
+              ].map((t) => {
+                const active = state.settings.activeDrawerTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => updateSettings({ activeDrawerTab: t.id })}
+                    className={`flex-1 py-2.5 text-xs font-medium border-b-2 transition ${
+                      active
+                        ? isDark
+                          ? 'border-white text-white'
+                          : 'border-zinc-900 text-zinc-900'
+                        : `border-transparent ${muted} hover:text-zinc-300`
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4">
+              {state.settings.activeDrawerTab === 'packaging' && (
+                <div className="space-y-5">
+                  <div>
+                    <div className={`text-[11px] font-medium mb-2 ${mutedStrong}`}>Title Ideas</div>
+                    <div className="space-y-2">
+                      {[0, 1, 2].map((i) => (
+                        <input
+                          key={i}
+                          type="text"
+                          value={activeScript.packaging?.titles?.[i] || ''}
+                          onChange={(e) => {
+                            const titles = [...(activeScript.packaging?.titles || ['', '', ''])];
+                            titles[i] = e.target.value;
+                            updateActiveScript({ packaging: { ...activeScript.packaging, titles } });
+                          }}
+                          placeholder={`Title ${i + 1}`}
+                          className={`w-full px-2.5 py-1.5 rounded-lg border text-xs bg-transparent focus:outline-none ${border}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className={`text-[11px] font-medium mb-2 ${mutedStrong}`}>Thumbnail Concept</div>
+                    <textarea
+                      rows={3}
+                      value={activeScript.packaging?.thumbnailNotes || ''}
+                      onChange={(e) =>
+                        updateActiveScript({
+                          packaging: { ...activeScript.packaging, thumbnailNotes: e.target.value },
+                        })
+                      }
+                      placeholder="Visual idea & short text..."
+                      className={`w-full p-2.5 rounded-lg border text-xs leading-relaxed bg-transparent resize-none focus:outline-none ${border}`}
+                    />
+                  </div>
+
+                  <div>
+                    <div className={`text-[11px] font-medium mb-2 ${mutedStrong}`}>Alternative Hooks</div>
+                    <div className="space-y-2">
+                      {[0, 1, 2].map((i) => {
+                        const hook = activeScript.packaging?.hooks?.[i] || '';
+                        return (
+                          <div key={i} className={`rounded-lg border p-2 ${border}`}>
+                            <textarea
+                              rows={2}
+                              value={hook}
+                              onChange={(e) => {
+                                const hooks = [...(activeScript.packaging?.hooks || ['', '', ''])];
+                                hooks[i] = e.target.value;
+                                updateActiveScript({ packaging: { ...activeScript.packaging, hooks } });
+                              }}
+                              placeholder={`Hook ${i + 1}`}
+                              className="w-full bg-transparent text-xs leading-relaxed resize-none focus:outline-none"
+                            />
+                            {hook.trim() && (
+                              <div className="flex justify-end mt-1">
+                                <button
+                                  onClick={() => {
+                                    insertAtCursor(hook + '\n\n', hook.length + 2);
+                                    showToast('Hook inserted');
+                                  }}
+                                  className={`text-[11px] ${mutedStrong} hover:text-indigo-400 transition`}
+                                >
+                                  Insert →
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {state.settings.activeDrawerTab === 'shotlist' && (
+                <div className="space-y-2">
+                  {shotList.length === 0 ? (
+                    <p className={`text-xs leading-relaxed py-6 text-center ${muted}`}>
+                      Add [VISUAL: ...] or [SFX: ...] cues in My Script to auto-build your shot list.
+                    </p>
+                  ) : (
+                    shotList.map((item) => {
+                      const checked = Boolean(activeScript.shotListChecked?.[item.id]);
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() =>
+                            updateActiveScript({
+                              shotListChecked: {
+                                ...(activeScript.shotListChecked || {}),
+                                [item.id]: !checked,
+                              },
+                            })
+                          }
+                          className={`flex items-start gap-2.5 p-2 rounded-lg cursor-pointer transition ${
+                            checked ? 'opacity-45' : hover
+                          }`}
+                        >
+                          <div className="mt-0.5 shrink-0">
+                            {checked ? (
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                            ) : (
+                              <Circle className={`w-3.5 h-3.5 ${muted}`} />
+                            )}
+                          </div>
+                          <div className="min-w-0 text-xs leading-relaxed">
+                            <span
+                              className={`font-mono text-[10px] mr-1.5 ${
+                                item.type === 'VISUAL' ? 'text-amber-400' : 'text-sky-400'
+                              }`}
+                            >
+                              {item.tagLabel}
+                            </span>
+                            <span className={checked ? 'line-through' : ''}>{item.detail}</span>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {state.settings.activeDrawerTab === 'scratchpad' && (
+                <textarea
+                  value={activeScript.scratchpad || ''}
+                  onChange={(e) => updateActiveScript({ scratchpad: e.target.value })}
+                  placeholder="Facts, links, and rough ideas..."
+                  className="w-full h-full min-h-[360px] bg-transparent text-xs leading-[1.75] resize-none focus:outline-none"
+                />
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* TELEPROMPTER */}
+      {showTeleprompter && (
+        <TeleprompterOverlay script={activeScript} onClose={() => setShowTeleprompter(false)} />
+      )}
+
+      {/* DELETE MODAL */}
+      {deleteTargetId && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className={`w-full max-w-xs rounded-xl border p-4 shadow-xl ${bgSubtle} ${border}`}>
+            <p className="text-xs font-medium mb-4">Delete this script permanently?</p>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteTargetId(null)}
+                className={`px-3 py-1.5 rounded-lg text-xs ${mutedStrong} ${hover}`}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => confirmDeleteScript(deleteTargetId)}
+                className="px-3 py-1.5 rounded-lg text-xs bg-rose-600 text-white hover:bg-rose-500"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QUIET TOAST */}
+      {toast && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-zinc-900 text-zinc-100 border border-white/10 text-xs shadow-lg">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
